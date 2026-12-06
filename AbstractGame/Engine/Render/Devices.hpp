@@ -1,0 +1,13 @@
+#pragma once
+#include "Render.h"
+#include <vector>
+
+namespace Device {
+
+	inline std::vector<VkPhysicalDevice> VideoDevices;
+	inline VkPhysicalDeviceProperties DeviceProperty;
+	inline VkDevice LogicalDevice = {};
+	inline uint32_t GraphicsQueueFamilyIndex = 0;
+	inline uint32_t PresentQueueFamilyIndex = 0;
+	void InitVideoDevices(VkInstance Instance, VkSurfaceKHR Surface);
+}
