@@ -20,5 +20,5 @@ public:
 
 	GLFWwindow* GetWindow(uint8_t index);
 
-	std::pair<uint8_t, GLFWwindow*> CreateWindow(Vec2 resolution, std::string name, GLFWmonitor* monitor, GLFWwindow* Share);
+	std::pair<uint8_t, GLFWwindow*> CreateGLFWWindow(Vec2 resolution, std::string name, GLFWmonitor* monitor, GLFWwindow* Share);
 };

@@ -13,8 +13,11 @@ void Device::InitVideoDevices(VkInstance Instance, VkSurfaceKHR Surface) {
 
     VkDeviceCreateInfo DeviceCreateInfo = {};
     DeviceCreateInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    DeviceCreateInfo.enabledExtensionCount = 0;
 
+    const std::vector<const char*> deviceExtension = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
+
+    DeviceCreateInfo.enabledExtensionCount = deviceExtension.size();
+    DeviceCreateInfo.ppEnabledExtensionNames = deviceExtension.data();
     VkPhysicalDeviceFeatures Features = {};
     DeviceCreateInfo.pEnabledFeatures = &Features;
 
@@ -53,7 +56,7 @@ void Device::InitVideoDevices(VkInstance Instance, VkSurfaceKHR Surface) {
         VkDeviceQueueCreateInfo QueueInfo = {};
         QueueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
         QueueInfo.queueCount = 1;
-        QueueInfo.queueFamilyIndex = GraphicsQueueFamilyIndex;
+        QueueInfo.queueFamilyIndex = queue;
         QueueInfo.pQueuePriorities = &QueuePriority;
         QueueInfos.push_back(QueueInfo);
     }
@@ -62,4 +65,7 @@ void Device::InitVideoDevices(VkInstance Instance, VkSurfaceKHR Surface) {
     DeviceCreateInfo.pQueueCreateInfos = QueueInfos.data();
 
     vkCreateDevice(Device::VideoDevices[0], &DeviceCreateInfo, nullptr, &Device::LogicalDevice);
+
+    vkGetDeviceQueue(Device::LogicalDevice, GraphicsQueueFamilyIndex, 0, &Device::GraphicQueue);
+    vkGetDeviceQueue(Device::LogicalDevice, PresentQueueFamilyIndex, 0, &Device::PresentQueue);
 }

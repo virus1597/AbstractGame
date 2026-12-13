@@ -1,6 +1,7 @@
 #pragma once
 #include <cmath>
 #include <algorithm>
+#include <array>
 namespace Struct {
     enum LOG_Type : uint32_t {
         EngineInfo = 1 << 0,
@@ -10,6 +11,7 @@ namespace Struct {
         RenderError = 1 << 4,
         LogAll = 0xFFFF
     };
+
 
     struct Vec2 {
         union {

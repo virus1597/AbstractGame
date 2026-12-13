@@ -37,6 +37,8 @@ void Engine::CoreEngine::StartEngine() {
 
 void Engine::CoreEngine::StopEngine()
 {
+    Render::RenderInstance::Get().cleanup();
+
     glfwDestroyWindow(mainWindow.second);
 
 	glfwTerminate();

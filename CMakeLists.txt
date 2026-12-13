@@ -7,11 +7,11 @@ cmake_policy(VERSION 3.6)
 
 set(CMAKE_CXX_STANDARD 20) # Или 17
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/bin/$<CONFIG>")
 include(FetchContent)
 project ("AbstractGame")
 
-# Включите подпроекты.
-add_subdirectory ("AbstractGame")
+# Включите подпроекты
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "Static build" FORCE)
 FetchContent_Declare(glfw
     GIT_REPOSITORY https://github.com/glfw/glfw.git
@@ -28,3 +28,5 @@ FetchContent_Declare(glm
     EXCLUDE_FROM_ALL
     SYSTEM)
 FetchContent_MakeAvailable(glm)
+
+add_subdirectory ("AbstractGame")
