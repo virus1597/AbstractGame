@@ -2,6 +2,8 @@
 #include "Devices.hpp"
 #include <set>
 
+
+
 void Device::InitVideoDevices(VkInstance Instance, VkSurfaceKHR Surface) {
     uint32_t deviceCount = 0;
     vkEnumeratePhysicalDevices(Instance, &deviceCount, nullptr);
@@ -18,7 +20,12 @@ void Device::InitVideoDevices(VkInstance Instance, VkSurfaceKHR Surface) {
 
     DeviceCreateInfo.enabledExtensionCount = deviceExtension.size();
     DeviceCreateInfo.ppEnabledExtensionNames = deviceExtension.data();
-    VkPhysicalDeviceFeatures Features = {};
+
+    VkPhysicalDeviceFeatures supportedFeatures;
+    vkGetPhysicalDeviceFeatures(Device::VideoDevices[0], &supportedFeatures);
+
+    VkPhysicalDeviceFeatures Features = { .samplerAnisotropy = supportedFeatures.samplerAnisotropy,
+    };
     DeviceCreateInfo.pEnabledFeatures = &Features;
 
     //потоки видеокарты

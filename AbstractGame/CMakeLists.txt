@@ -4,6 +4,7 @@ set(RENDER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Render")
 
 # Создаем статическую библиотеку движка
 add_library(EngineLib STATIC 
+    "${ENGINE_DIR}/Libs/stb_image.h"
     "${ENGINE_DIR}/Structures.hpp"
     "${ENGINE_DIR}/Engine.cpp"
     "${RENDER_DIR}/Render.cpp"
@@ -13,9 +14,11 @@ add_library(EngineLib STATIC
     "${RENDER_DIR}/Devices.hpp"
 )
 
+
 # Указываем папки с заголовками (PUBLIC, чтобы игра тоже их видела)
 target_include_directories(EngineLib PUBLIC 
     "${ENGINE_DIR}"
+    "${ENGINE_DIR}/Libs"
     "${RENDER_DIR}"
 )
 
@@ -42,6 +45,9 @@ file(GLOB_RECURSE SHADER_SOURCES CONFIGURE_DEPENDS
     "${RENDER_DIR}/Shaders/*.tesc"
     "${RENDER_DIR}/Shaders/*.tese"
 )
+
+add_custom_command(TARGET Game POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${RENDER_DIR}/Assets/" "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/Assets")
 
 # Список должен быть изначально ПУСТЫМ
 set(SPIRV_BINARY_FILES "")
