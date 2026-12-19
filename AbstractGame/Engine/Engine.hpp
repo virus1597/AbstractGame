@@ -3,8 +3,8 @@
 #include <mutex>
 #include <format>
 #include <iostream>
-#include "Structures.hpp"
-#include "Render/Render.h"
+#include <Structures.hpp>
+#include <Render.hpp>
 
 using namespace Struct;
 
@@ -17,10 +17,15 @@ namespace Engine {
 
 		void update(float dt);
 
-		void render();
+		void render(float frametime);
 
 		float FrameRate = 200;
-		float Tick = 20;
+		float lastFrameTime;
+
+		float MouseSensitivity = 0.25;
+		float MovementSpeed = 5;
+
+		float Tick = 200;
 		
 		std::pair<uint8_t, GLFWwindow*> mainWindow;
 

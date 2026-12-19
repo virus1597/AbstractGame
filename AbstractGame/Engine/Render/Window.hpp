@@ -1,5 +1,5 @@
 #pragma once
-#include "Render.h"
+#include "Render.hpp"
 #include "../Structures.hpp"
 #include <vector>
 #include <string>
@@ -20,5 +20,5 @@ public:
 
 	GLFWwindow* GetWindow(uint8_t index);
 
-	std::pair<uint8_t, GLFWwindow*> CreateGLFWWindow(Vec2 resolution, std::string name, GLFWmonitor* monitor, GLFWwindow* Share);
+	std::pair<uint8_t, GLFWwindow*> CreateGLFWWindow(int resolution[2], std::string name, GLFWmonitor* monitor, GLFWwindow* Share);
 };

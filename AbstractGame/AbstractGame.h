@@ -4,7 +4,7 @@
 #pragma once
 
 #include <iostream>
-#include "Engine/Engine.h"
+#include <Engine.hpp>
 
 // TODO: установите здесь ссылки на дополнительные заголовки, требующиеся для программы.
 namespace AbstractGame {

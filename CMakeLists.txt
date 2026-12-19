@@ -2,8 +2,10 @@
 # и включите сюда подпроекты.
 
 # Включение горячей перезагрузки для компиляторов MSVC, если поддерживается.
-cmake_minimum_required(VERSION 3.6)
-cmake_policy(VERSION 3.6)
+cmake_minimum_required(VERSION 3.25)
+
+# Заставляем CMake использовать надежный JSON-формат зависимостей MSVC вместо парсинга русского вывода
+set(CMAKE_DEPENDS_USE_COMPILER TRUE)
 
 set(CMAKE_CXX_STANDARD 20) # Или 17
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -1,16 +1,17 @@
 #pragma once
 #define STB_IMAGE_IMPLEMENTATION
 #include <Libs/stb_image.h>
-#include "Render.h"
+#include <Render.hpp>
 #include <chrono>
-#include <Engine.h>
-#include "Window.hpp"
+#include <Engine.hpp>
+#include <Window.hpp>
 #include <fstream>
-#include "Devices.hpp"
+#include <Devices.hpp>
 #include <filesystem>
 #include <Windows.h>
 
 using namespace Render;
+using namespace Struct;
 using Clock = std::chrono::steady_clock;
 using Duration = std::chrono::duration<double>;
 using namespace Engine;
@@ -58,7 +59,8 @@ void Render::RenderInstance::RenderInit() {
     if (glfwVulkanSupported() != GLFW_TRUE) return;
 
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
-    Engineinst.mainWindow = WindowManager::Get().CreateGLFWWindow(Vec2(1920, 1080), "AbstractGameWindow", glfwGetPrimaryMonitor(), NULL);
+    int res[2] = {1920, 1080};
+    Engineinst.mainWindow = WindowManager::Get().CreateGLFWWindow(res, "AbstractGameWindow", glfwGetPrimaryMonitor(), NULL);
 
     createInstance();
 
@@ -84,6 +86,9 @@ void Render::RenderInstance::RenderInit() {
     createGlobalDescriptorSets();
     createCommandBuffers();
     createSyncObjects();
+
+    pipelines.insert(std::pair<std::string, Pipeline>("Main", createPipeline(readFile((execDir / "Shaders/shader.vert.spv").string()), readFile((execDir / "Shaders/shader.frag.spv").string()), {})));
+    pipelines.insert(std::pair<std::string, Pipeline>("2D", createPipeline(readFile((execDir / "Shaders/2D.vert.spv").string()), readFile((execDir / "Shaders/2D.frag.spv").string()), {})));
 }
 
 Mesh Render::RenderInstance::createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices)
@@ -208,13 +213,15 @@ Texture Render::RenderInstance::createTexture(const std::string& filepath)
     return tex;
 }
 
-Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vertCode, const std::vector<uint8_t>& fragCode)
+Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vertCode, const std::vector<uint8_t>& fragCode, const std::vector<uint8_t> computeShader)
 {
     Pipeline returnPipe{};
 
+    uint32_t ShaderStageCount = 2;
+
     VkShaderModule vertShaderModule = createShaderModule(vertCode);
     VkShaderModule fragShaderModule = createShaderModule(fragCode);
-
+    VkShaderModule ComputeShaderModule{};
     VkPipelineShaderStageCreateInfo vertStage{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
         .stage = VK_SHADER_STAGE_VERTEX_BIT,
@@ -229,7 +236,20 @@ Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vert
         .pName = "main"
     };
 
-    VkPipelineShaderStageCreateInfo shaderStages[] = { vertStage, fragStage };
+    VkPipelineShaderStageCreateInfo shaderStages[] = { vertStage, fragStage, VkPipelineShaderStageCreateInfo()};
+
+    if (!computeShader.empty()) {
+        ComputeShaderModule = createShaderModule(fragCode);
+
+        VkPipelineShaderStageCreateInfo ComputeStage{
+            .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+            .stage = VK_SHADER_STAGE_VERTEX_BIT,
+            .module = vertShaderModule,
+            .pName = "main"
+        };
+        ShaderStageCount += 1;
+        shaderStages[2] = ComputeStage;
+    }
 
     auto bindingDescription = Vertex::getBindingDescription();
     auto attributeDescriptions = Vertex::getAttributeDescriptions();
@@ -272,7 +292,13 @@ Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vert
     };
 
     VkPipelineColorBlendAttachmentState colorBlendAttachment{
-        .blendEnable = VK_FALSE,
+        .blendEnable = VK_TRUE,
+        .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
+        .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+        .colorBlendOp = VK_BLEND_OP_ADD,
+        .srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
+        .dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO, 
+        .alphaBlendOp = VK_BLEND_OP_ADD,
         .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT
     };
 
@@ -322,7 +348,7 @@ Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vert
 
     VkGraphicsPipelineCreateInfo pipelineInfo{
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
-        .stageCount = 2,
+        .stageCount = ShaderStageCount,
         .pStages = shaderStages,
         .pVertexInputState = &vertexInputInfo,
         .pInputAssemblyState = &inputAssembly,
@@ -343,6 +369,7 @@ Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vert
 
     vkDestroyShaderModule(Device::LogicalDevice, vertShaderModule, nullptr);
     vkDestroyShaderModule(Device::LogicalDevice, fragShaderModule, nullptr);
+    if (!computeShader.empty()) vkDestroyShaderModule(Device::LogicalDevice, ComputeShaderModule, nullptr);
 
     return returnPipe;
 }
@@ -689,7 +716,6 @@ void Render::RenderInstance::createImage(uint32_t width, uint32_t height, VkForm
     vkBindImageMemory(Device::LogicalDevice, image, imageMemory, 0);
 }
 
-
 VkImageView RenderInstance::createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags) {
     VkImageViewCreateInfo viewInfo{};
     viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -709,8 +735,6 @@ VkImageView RenderInstance::createImageView(VkImage image, VkFormat format, VkIm
 
     return imageView;
 }
-
-
 
 void Render::RenderInstance::transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout) {
     VkCommandBuffer commandBuffer = beginSingleTimeCommands();
@@ -1206,14 +1230,14 @@ void RenderInstance::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t
 
         vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, obj.pipeline->Handle);
 
-
+        glm::mat4 model = obj.transform.getModelMatrix();
         vkCmdPushConstants(
             commandBuffer,
             obj.pipeline->PipelineLayout,
             VK_SHADER_STAGE_VERTEX_BIT,
             0,
             sizeof(glm::mat4),
-            &obj.transform
+            &model
         );
         // Привязываем Set 0 (камера)
         vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, obj.pipeline->PipelineLayout, 0, 1, &globalDescriptorSets[currentFrame], 0, nullptr);

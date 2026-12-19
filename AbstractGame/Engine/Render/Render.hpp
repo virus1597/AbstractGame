@@ -7,13 +7,14 @@
 #define GLM_FORCE_DEFAULT_ALIGNED_GENTYPES
 #include <GLFW/glfw3.h>
 #include <vector>
-#include "Devices.hpp"
-#include "../Structures.hpp"
+#include <Devices.hpp>
+#include <Structures.hpp>
+#include <map>
+using namespace Struct;
 namespace Render {
-
 	struct Vertex {
 		glm::vec3 pos;
-		glm::vec3 color;
+		glm::vec4 color;
 		glm::vec2 texCoord;
 
 		static VkVertexInputBindingDescription getBindingDescription() {
@@ -35,7 +36,7 @@ namespace Render {
 
 			attributeDescriptions[1].binding = 0;
 			attributeDescriptions[1].location = 1;
-			attributeDescriptions[1].format = VK_FORMAT_R32G32B32_SFLOAT;
+			attributeDescriptions[1].format = VK_FORMAT_R32G32B32A32_SFLOAT;
 			attributeDescriptions[1].offset = offsetof(Vertex, color);
 
 			attributeDescriptions[2].binding = 0;
@@ -47,62 +48,8 @@ namespace Render {
 		}
 
 	};
-
-	struct AllocatedBuffer {
-		VkBuffer Buffer;
-		VkDeviceMemory BufferMemory;
-	};
-
-	struct UniformBufferObject {
-		glm::mat4 view;
-		glm::mat4 proj;
-		glm::vec2 resolution;
-	};
-
-	struct Texture {
-		VkImage Image;
-		VkImageView ImageView;
-		VkSampler Sampler;
-		VkDescriptorSet DescriptorSet;
-		VkDeviceMemory DeviceMemory;
-		bool brokenBool;
-	};
-
-	struct Mesh {
-		AllocatedBuffer vertexBuffer;
-		AllocatedBuffer IndexBuffer;
-		uint32_t IndexCount;
-	};
-
-	struct Pipeline {
-		VkPipeline Handle = VK_NULL_HANDLE;
-		VkPipelineLayout PipelineLayout = VK_NULL_HANDLE;
-	};
-
-	struct RenderObject {
-		Mesh* mesh;
-		Texture* texture;
-		Pipeline* pipeline;
-		glm::mat4 transform;
-	};
-
-	struct Camera {
-		glm::vec3 position = { 2.0f, 2.0f, 2.0f };
-		glm::vec3 target = { 0.0f, 0.0f, 0.0f };
-		glm::vec3 up = { 0.0f, 0.0f, 1.0f };
-		float fov = 90.0f;
-		float nearPlane = 0.1f;
-		float farPlane = 100.0f;
-
-		glm::mat4 getViewMatrix() const {
-			return glm::lookAt(position, target, up);
-		}
-
-		glm::mat4 getProjectionMatrix(float aspectRatio) const {
-			glm::mat4 proj = glm::perspective(glm::radians(fov), aspectRatio, nearPlane, farPlane);
-			proj[1][1] *= -1; // Инверсия оси Y для Vulkan
-			return proj;
-		}
+	struct PipelineSetting {
+		
 	};
 
 	class RenderInstance {
@@ -115,6 +62,8 @@ namespace Render {
 		static RenderInstance& Get();
 
 		Camera MainCamera;
+
+		std::map<std::string, Pipeline> pipelines;
 
 		VkSwapchainKHR swapChain = {};
 		VkExtent2D swapChainExtent = {};
@@ -165,7 +114,7 @@ namespace Render {
 
 		Texture createTexture(const std::string& filepath);
 
-		Pipeline createPipeline(const std::vector<uint8_t>& vertCode, const std::vector<uint8_t>& fragCode);
+		Pipeline createPipeline(const std::vector<uint8_t>& vertCode, const std::vector<uint8_t>& fragCode, const std::vector<uint8_t> computeShader);
 
 		// Методы очистки ресурсов
 		void destroyMesh(Mesh& mesh);
@@ -200,6 +149,8 @@ namespace Render {
 		VkShaderModule createShaderModule(std::vector<uint8_t> code);
 
 		VkImageView createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags = VK_IMAGE_ASPECT_COLOR_BIT);
+
+		
 
 		void createImage(uint32_t width, uint32_t height, VkFormat format, VkImageTiling tiling, VkImageUsageFlags usage, VkMemoryPropertyFlags properties, VkImage& image, VkDeviceMemory& imageMemory);
 		void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout);

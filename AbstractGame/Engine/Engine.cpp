@@ -4,13 +4,14 @@
 #include <thread>
 #include <vector>
 #include <optional>
-#include "Engine.h"
+#include "Engine.hpp"
 #include <vulkan/vulkan.h>
-#include "Render/Render.h"
-#include "Render/Window.hpp"
+#include <Window.hpp>
 #include <filesystem>
 #include <fstream>
 #include <Windows.h>
+#include <Input/Input.hpp>
+using namespace Input;
 
 using namespace Engine;
 using namespace Struct;
@@ -19,7 +20,7 @@ static std::filesystem::path getExecutableDir() {
     GetModuleFileNameA(nullptr, buffer, MAX_PATH);
     return std::filesystem::path(buffer).parent_path();
 }
-
+Render::RenderInstance& RenderSystem = Render::RenderInstance::Get();
 const std::filesystem::path execDir = getExecutableDir();
 
 static std::vector<uint8_t> readFile(std::string filename) {
@@ -40,6 +41,7 @@ static std::vector<uint8_t> readFile(std::string filename) {
     return buffer;
 }
 
+std::vector<RenderObject> scene;
 
 void Engine::CoreEngine::processInput()
 {
@@ -47,58 +49,73 @@ void Engine::CoreEngine::processInput()
 
 void Engine::CoreEngine::update(float dt)
 {
-
-
+    scene[0].transform.rotate(dt * 15, glm::vec3(1, 1, 1));
+    scene[1].transform.rotate(dt * 15, glm::vec3(1, 1, 1));
+    scene[2].transform.rotate(dt * 15, glm::vec3(1, 1, 1));
 }
-void Engine::CoreEngine::render()
+
+
+
+void Engine::CoreEngine::render(float frametime)
 {
-    
-
+    lastFrameTime = frametime;
+    Input::ExecuteKeyButtonCallbacks();
+    Render::RenderInstance::Get().drawFrame(scene);
 }
-
 
 void Engine::CoreEngine::StartEngine() {
     Render::RenderInstance::Get().RenderInit(); // Только база Vulkan
-    Render::RenderInstance& RenderSystem = Render::RenderInstance::Get();
-    // Загрузка ресурсов сцены:
-    auto pipeline = RenderSystem.createPipeline(readFile((execDir / "Shaders/shader.vert.spv").string()), readFile((execDir / "Shaders/shader.frag.spv").string()));
+    Input::InputInit();
+    Input::keyEvents[GLFW_KEY_W].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += RenderSystem.MainCamera.getFront() * lastFrameTime * MovementSpeed; });
+    Input::keyEvents[GLFW_KEY_S].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += -RenderSystem.MainCamera.getFront() * lastFrameTime * MovementSpeed; });
+    Input::keyEvents[GLFW_KEY_Q].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.rotateFree(0, 0, -1 * lastFrameTime * MovementSpeed); });
+    Input::keyEvents[GLFW_KEY_E].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.rotateFree(0, 0, 1 * lastFrameTime * MovementSpeed); });
+    Input::keyEvents[GLFW_KEY_A].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE)  RenderSystem.MainCamera.position += -RenderSystem.MainCamera.getRight() * lastFrameTime * MovementSpeed; });
+    Input::keyEvents[GLFW_KEY_D].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += RenderSystem.MainCamera.getRight() * lastFrameTime * MovementSpeed; });
+    Input::keyEvents[GLFW_KEY_LEFT_CONTROL].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += -RenderSystem.MainCamera.getUp() * lastFrameTime * MovementSpeed; });
+    Input::keyEvents[GLFW_KEY_SPACE].push_back([&](KeyState Keystate) {if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += RenderSystem.MainCamera.getUp() * lastFrameTime * MovementSpeed; });
+    Input::keyEvents[GLFW_KEY_LEFT_SHIFT].push_back([&](KeyState Keystate) { if (Keystate.Action == GLFW_PRESS) MovementSpeed = MovementSpeed == 5 ? 15 : 5; });
+    Input::keyEvents[GLFW_KEY_ESCAPE].push_back([&](KeyState Keystate) { if (Keystate.Action == GLFW_PRESS) {
+        glfwSetInputMode(mainWindow.second, GLFW_CURSOR, glfwGetInputMode(mainWindow.second, GLFW_CURSOR) == GLFW_CURSOR_NORMAL ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+    } });
+
 
     const std::vector<Render::Vertex> cubeVertices = {
         // Передняя грань (+Z)
-        {{-0.5f, -0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
-        {{ 0.5f, -0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
-        {{ 0.5f,  0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}},
-        {{-0.5f,  0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}},
+        {{-0.5f, -0.5f,  0.5f}, {0.3f, 0.0f, 0.0f, 1.0f}, {0.0f, 1.0f}},
+        {{ 0.5f, -0.5f,  0.5f}, {0.3f, 0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
+        {{ 0.5f,  0.5f,  0.5f}, {0.3f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}},
+        {{-0.5f,  0.5f,  0.5f}, {0.3f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}},
 
         // Задняя грань (-Z)
-        {{ 0.5f, -0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
-        {{-0.5f, -0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
-        {{-0.5f,  0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}},
-        {{ 0.5f,  0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}},
+        {{ 0.5f, -0.5f, -0.5f}, {0.70f, 0.0f, 0.0f, 1.0f}, {0.0f, 1.0f}},
+        {{-0.5f, -0.5f, -0.5f}, {0.70f, 0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
+        {{-0.5f,  0.5f, -0.5f}, {0.70f, 0.0f, 0.0f, 1.0f}, {1.0f, 0.0f}},
+        {{ 0.5f,  0.5f, -0.5f}, {0.70f, 0.0f, 0.0f, 1.0f}, {0.0f, 0.0f}},
 
         // Левая грань (-X)
-        {{-0.5f, -0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
-        {{-0.5f, -0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
-        {{-0.5f,  0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}},
-        {{-0.5f,  0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}},
+        {{-0.5f, -0.5f, -0.5f}, {0.0f, 0.70f, 0.0f, 1.0f}, {0.0f, 1.0f}},
+        {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.70f, 0.0f, 1.0f}, {1.0f, 1.0f}},
+        {{-0.5f,  0.5f,  0.5f}, {0.0f, 0.70f, 0.0f, 1.0f}, {1.0f, 0.0f}},
+        {{-0.5f,  0.5f, -0.5f}, {0.0f, 0.70f, 0.0f, 1.0f}, {0.0f, 0.0f}},
 
         // Правая грань (+X)
-        {{ 0.5f, -0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
-        {{ 0.5f, -0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
-        {{ 0.5f,  0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}},
-        {{ 0.5f,  0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}},
+        {{ 0.5f, -0.5f,  0.5f}, {0.0f, 0.30f, 0.0f, 1.0f}, {0.0f, 1.0f}},
+        {{ 0.5f, -0.5f, -0.5f}, {0.0f, 0.30f, 0.0f, 1.0f}, {1.0f, 1.0f}},
+        {{ 0.5f,  0.5f, -0.5f}, {0.0f, 0.30f, 0.0f, 1.0f}, {1.0f, 0.0f}},
+        {{ 0.5f,  0.5f,  0.5f}, {0.0f, 0.30f, 0.0f, 1.0f}, {0.0f, 0.0f}},
 
         // Верхняя грань (+Y)
-        {{-0.5f,  0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
-        {{ 0.5f,  0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
-        {{ 0.5f,  0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}},
-        {{-0.5f,  0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}},
+        {{-0.5f,  0.5f,  0.5f}, {0.0f, 0.0f, 0.30f, 1.0f}, {0.0f, 1.0f}},
+        {{ 0.5f,  0.5f,  0.5f}, {0.0f, 0.0f, 0.30f, 1.0f}, {1.0f, 1.0f}},
+        {{ 0.5f,  0.5f, -0.5f}, {0.0f, 0.0f, 0.30f, 1.0f}, {1.0f, 0.0f}},
+        {{-0.5f,  0.5f, -0.5f}, {0.0f, 0.0f, 0.30f, 1.0f}, {0.0f, 0.0f}},
 
         // Нижняя грань (-Y)
-        {{-0.5f, -0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
-        {{ 0.5f, -0.5f, -0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
-        {{ 0.5f, -0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}},
-        {{-0.5f, -0.5f,  0.5f}, {1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}}
+        {{-0.5f, -0.5f, -0.5f}, {0.0f, 0.0f, 0.70f, 1.0f}, {0.0f, 1.0f}},
+        {{ 0.5f, -0.5f, -0.5f}, {0.0f, 0.0f, 0.70f, 1.0f}, {1.0f, 1.0f}},
+        {{ 0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 0.70f, 1.0f}, {1.0f, 0.0f}},
+        {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 0.70f, 1.0f}, {0.0f, 0.0f}}
     };
 
     const std::vector<uint16_t> cubeIndices = {
@@ -107,14 +124,44 @@ void Engine::CoreEngine::StartEngine() {
          8,  9, 10, 10, 11,  8, // Левая
         12, 13, 14, 14, 15, 12, // Правая
         16, 17, 18, 18, 19, 16, // Верхняя
-        20, 21, 22, 22, 23, 20  // Нижняя
+        20, 21, 22, 22, 23, 20,
+
+        2,  1,  0,  0,  3,  2, // Передняя
+        6,  5,  4,  4,  7,  6, // Задняя
+        10,  9, 8, 8, 11,  10, // Левая
+        14, 13, 12, 12, 15, 14, // Правая
+        18, 17, 16, 16, 19, 18, // Верхняя
+        22, 21, 20, 20, 23, 22  // Нижняя
     };
 
+    const std::vector<Render::Vertex> floorVert = {
+        {{0.0f, 1.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}},
+        {{1.0f, 0.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
+        {{0.0f, 0.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
+        {{1.0f, 1.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}},
+    };
+    const std::vector<uint16_t> floorIndices = {
+        0, 1, 2, 0, 3, 1,
+        2, 1, 0, 1, 3, 0
+    };
+    Pipeline& MainPipe = RenderSystem.pipelines["Main"];
     auto mesh = RenderSystem.createMesh(cubeVertices, cubeIndices);
-    auto tex = Render::RenderInstance::Get().createTexture((execDir / "Assets/textures/texture.png").string());
-    if (tex.brokenBool) throw std::runtime_error("fuck");
-    std::vector<Render::RenderObject> scene;
-    scene.push_back({ &mesh, tex.brokenBool ? nullptr :  &tex, &pipeline, glm::scale(glm::mat4(1.0f), glm::vec3(2, 2, 2)) });
+    auto mesh2 = RenderSystem.createMesh(floorVert, floorIndices);
+    Texture tex = Render::RenderInstance::Get().createTexture((execDir / "Assets/textures/texture.png").string());
+    Transform transform;
+    transform.scale = glm::vec3(5, 5, 5);
+    transform.position = glm::vec3(5, 5, 5);
+    scene.push_back({ &mesh, tex.brokenBool ? nullptr :  nullptr, &MainPipe, transform});
+
+    Transform transform2;
+    transform2.position = glm::vec3(-50, -50, -2);
+    transform2.scale = glm::vec3(100, 100, 100);
+    scene.push_back({ &mesh2, tex.brokenBool ? nullptr : &tex, &MainPipe, transform2 });
+
+    Transform transform3;
+    transform3.position = glm::vec3(2, 2, 2);
+    transform3.scale = glm::vec3(2, 2, 2);
+    scene.push_back({ &mesh2, tex.brokenBool ? nullptr : &tex, &RenderSystem.pipelines["2D"], transform3 });
 
     // Главный цикл движка:
     using Clock = std::chrono::steady_clock;
@@ -140,7 +187,9 @@ void Engine::CoreEngine::StartEngine() {
 
         // 1. Фиксированный цикл логики и физики (всегда с одинаковым fixedDt)
         while (accumulator >= fixedDt) {
-            scene[0].transform = glm::rotate(scene[0].transform, (float)fixedDt * glm::radians(15.0f), glm::vec3(0.0f, 0.0f, 1.0f));
+            update(fixedDt);
+            
+            
             accumulator -= fixedDt;
         }
 
@@ -148,8 +197,8 @@ void Engine::CoreEngine::StartEngine() {
 
         
        
-
-        Render::RenderInstance::Get().drawFrame(scene);
+        
+        render(frameTime);
         if (FrameRate > 0.0) {
             const double targetSeconds = 1.0 / static_cast<double>(FrameRate);
 

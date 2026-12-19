@@ -1,4 +1,5 @@
 ﻿set(ENGINE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Engine")
+set(INPUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Input")
 set(RENDER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/Engine/Render")
 
 
@@ -7,11 +8,15 @@ add_library(EngineLib STATIC
     "${ENGINE_DIR}/Libs/stb_image.h"
     "${ENGINE_DIR}/Structures.hpp"
     "${ENGINE_DIR}/Engine.cpp"
+    "${ENGINE_DIR}/Engine.hpp"
     "${RENDER_DIR}/Render.cpp"
+    "${RENDER_DIR}/Render.hpp"
     "${RENDER_DIR}/Window.hpp"
     "${RENDER_DIR}/Window.cpp"
     "${RENDER_DIR}/Devices.cpp"
     "${RENDER_DIR}/Devices.hpp"
+    "${INPUT_DIR}/Input.hpp"
+    "${INPUT_DIR}/Input.cpp"
 )
 
 
@@ -20,6 +25,7 @@ target_include_directories(EngineLib PUBLIC
     "${ENGINE_DIR}"
     "${ENGINE_DIR}/Libs"
     "${RENDER_DIR}"
+    "${INPUT_DIR}"
 )
 
 # Настраиваем стандарт C++20 для движка
