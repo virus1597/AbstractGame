@@ -41,7 +41,6 @@ static std::vector<uint8_t> readFile(std::string filename) {
     return buffer;
 }
 
-std::vector<RenderObject> scene;
 
 void Engine::CoreEngine::processInput()
 {
@@ -49,9 +48,8 @@ void Engine::CoreEngine::processInput()
 
 void Engine::CoreEngine::update(float dt)
 {
-    scene[0].transform.rotate(dt * 15, glm::vec3(1, 1, 1));
-    scene[1].transform.rotate(dt * 15, glm::vec3(1, 1, 1));
-    scene[2].transform.rotate(dt * 15, glm::vec3(1, 1, 1));
+    RenderSystem.RenderQueues.Translucent[0].transform.rotate(dt * 15, glm::vec3(1, 1, 1));
+  
 }
 
 
@@ -60,7 +58,7 @@ void Engine::CoreEngine::render(float frametime)
 {
     lastFrameTime = frametime;
     Input::ExecuteKeyButtonCallbacks();
-    Render::RenderInstance::Get().drawFrame(scene);
+    Render::RenderInstance::Get().drawFrame();
 }
 
 void Engine::CoreEngine::StartEngine() {
@@ -80,7 +78,7 @@ void Engine::CoreEngine::StartEngine() {
     } });
 
 
-    const std::vector<Render::Vertex> cubeVertices = {
+    std::vector<Render::Vertex> cubeVertices = {
         // Передняя грань (+Z)
         {{-0.5f, -0.5f,  0.5f}, {0.3f, 0.0f, 0.0f, 1.0f}, {0.0f, 1.0f}},
         {{ 0.5f, -0.5f,  0.5f}, {0.3f, 0.0f, 0.0f, 1.0f}, {1.0f, 1.0f}},
@@ -117,6 +115,9 @@ void Engine::CoreEngine::StartEngine() {
         {{ 0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 0.70f, 1.0f}, {1.0f, 0.0f}},
         {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 0.70f, 1.0f}, {0.0f, 0.0f}}
     };
+    for (auto& vert : cubeVertices) {
+        vert.color = glm::vec4(1, 1, 1, 0.5f);
+    }
 
     const std::vector<uint16_t> cubeIndices = {
          0,  1,  2,  2,  3,  0, // Передняя
@@ -134,34 +135,40 @@ void Engine::CoreEngine::StartEngine() {
         22, 21, 20, 20, 23, 22  // Нижняя
     };
 
-    const std::vector<Render::Vertex> floorVert = {
-        {{0.0f, 1.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 0.0f}},
-        {{1.0f, 0.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f}},
-        {{0.0f, 0.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {0.0f, 1.0f}},
-        {{1.0f, 1.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 0.0f}},
+    std::vector<Render::Vertex> floorVert = {
+        {{0.0f, 1.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 0.50f}, {0.0f, 0.0f}},
+        {{1.0f, 0.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 0.50f}, {1.0f, 1.0f}},
+        {{0.0f, 0.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 0.50f}, {0.0f, 1.0f}},
+        {{1.0f, 1.0f,  0.0f}, {1.0f, 1.0f, 1.0f, 0.50f}, {1.0f, 0.0f}},
     };
+
+    for (auto& vert : floorVert) {
+        vert.texCoord *= 8;
+    }
     const std::vector<uint16_t> floorIndices = {
         0, 1, 2, 0, 3, 1,
         2, 1, 0, 1, 3, 0
     };
     Pipeline& MainPipe = RenderSystem.pipelines["Main"];
+    Pipeline& TranslucentPipe = RenderSystem.pipelines["Translucent"];
+    Pipeline& DPipe = RenderSystem.pipelines["2D"];
     auto mesh = RenderSystem.createMesh(cubeVertices, cubeIndices);
     auto mesh2 = RenderSystem.createMesh(floorVert, floorIndices);
     Texture tex = Render::RenderInstance::Get().createTexture((execDir / "Assets/textures/texture.png").string());
     Transform transform;
     transform.scale = glm::vec3(5, 5, 5);
     transform.position = glm::vec3(5, 5, 5);
-    scene.push_back({ &mesh, tex.brokenBool ? nullptr :  nullptr, &MainPipe, transform});
+    RenderSystem.RenderQueues.Translucent.push_back({ &mesh, tex.brokenBool ? nullptr :  nullptr, &TranslucentPipe, transform});
 
     Transform transform2;
     transform2.position = glm::vec3(-50, -50, -2);
     transform2.scale = glm::vec3(100, 100, 100);
-    scene.push_back({ &mesh2, tex.brokenBool ? nullptr : &tex, &MainPipe, transform2 });
+    RenderSystem.RenderQueues.opaque.push_back({ &mesh2, tex.brokenBool ? nullptr : &tex, &MainPipe, transform2 });
 
     Transform transform3;
     transform3.position = glm::vec3(2, 2, 2);
     transform3.scale = glm::vec3(2, 2, 2);
-    scene.push_back({ &mesh2, tex.brokenBool ? nullptr : &tex, &RenderSystem.pipelines["2D"], transform3 });
+    RenderSystem.RenderQueues.Translucent.push_back({ &mesh2, tex.brokenBool ? nullptr : &tex, &DPipe, transform3 });
 
     // Главный цикл движка:
     using Clock = std::chrono::steady_clock;

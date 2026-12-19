@@ -49,7 +49,8 @@ namespace Render {
 
 	};
 	struct PipelineSetting {
-		
+		bool Culling;
+		bool Translucent;
 	};
 
 	class RenderInstance {
@@ -82,6 +83,15 @@ namespace Render {
 		// Глобальные дескрипторы (только для UniformBufferObject камеры)
 		std::vector<VkDescriptorSet> globalDescriptorSets;
 
+		struct RenderQueues {
+			std::vector<RenderObject> opaque;
+			std::vector<RenderObject> Translucent;
+			std::vector<RenderObject> ui;
+
+		};
+		RenderQueues RenderQueues;
+
+
 		VkCommandPool commandPool;
 
 		VkImage depthImage;
@@ -108,13 +118,13 @@ namespace Render {
 
 		void RenderInit();
 
-
+		void normalizeDrawQueue(std::vector<RenderObject>& Queue);
 
 		Mesh createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices);
 
 		Texture createTexture(const std::string& filepath);
 
-		Pipeline createPipeline(const std::vector<uint8_t>& vertCode, const std::vector<uint8_t>& fragCode, const std::vector<uint8_t> computeShader);
+		Pipeline createPipeline(PipelineSetting Settings, const std::vector<uint8_t>& vertCode, const std::vector<uint8_t>& fragCode, const std::vector<uint8_t> computeShader);
 
 		// Методы очистки ресурсов
 		void destroyMesh(Mesh& mesh);
@@ -161,7 +171,7 @@ namespace Render {
 
 		void createInstance();
 		static void framebufferResizeCallback(GLFWwindow* window, int width, int heigh);
-		void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex, const std::vector<RenderObject>& objects);
+		void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
 		void createFramebuffers();
 
 		void createCommandPool();
@@ -170,7 +180,7 @@ namespace Render {
 		void endSingleTimeCommands(VkCommandBuffer commandBuffer);
 
 		void createSyncObjects();
-		void drawFrame(const std::vector<RenderObject>& renderQueue);
+		void drawFrame();
 		void cleanUpSwapChain();
 		void recreateSwapChain();
 

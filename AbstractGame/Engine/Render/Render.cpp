@@ -87,8 +87,9 @@ void Render::RenderInstance::RenderInit() {
     createCommandBuffers();
     createSyncObjects();
 
-    pipelines.insert(std::pair<std::string, Pipeline>("Main", createPipeline(readFile((execDir / "Shaders/shader.vert.spv").string()), readFile((execDir / "Shaders/shader.frag.spv").string()), {})));
-    pipelines.insert(std::pair<std::string, Pipeline>("2D", createPipeline(readFile((execDir / "Shaders/2D.vert.spv").string()), readFile((execDir / "Shaders/2D.frag.spv").string()), {})));
+    pipelines.insert(std::pair<std::string, Pipeline>("Main", createPipeline({true, false}, readFile((execDir / "Shaders/shader.vert.spv").string()), readFile((execDir / "Shaders/shader.frag.spv").string()), {})));
+    pipelines.insert(std::pair<std::string, Pipeline>("Translucent", createPipeline({true, true}, readFile((execDir / "Shaders/shader.vert.spv").string()), readFile((execDir / "Shaders/shader.frag.spv").string()), {})));
+    pipelines.insert(std::pair<std::string, Pipeline>("2D", createPipeline({true, false}, readFile((execDir / "Shaders/2D.vert.spv").string()), readFile((execDir / "Shaders/2D.frag.spv").string()), {})));
 }
 
 Mesh Render::RenderInstance::createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices)
@@ -213,7 +214,7 @@ Texture Render::RenderInstance::createTexture(const std::string& filepath)
     return tex;
 }
 
-Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vertCode, const std::vector<uint8_t>& fragCode, const std::vector<uint8_t> computeShader)
+Pipeline Render::RenderInstance::createPipeline(PipelineSetting Settings,const std::vector<uint8_t>& vertCode, const std::vector<uint8_t>& fragCode, const std::vector<uint8_t> computeShader)
 {
     Pipeline returnPipe{};
 
@@ -279,7 +280,7 @@ Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vert
         .depthClampEnable = VK_FALSE,
         .rasterizerDiscardEnable = VK_FALSE,
         .polygonMode = VK_POLYGON_MODE_FILL,
-        .cullMode = VK_CULL_MODE_BACK_BIT,
+        .cullMode = Settings.Culling == true ? (VkCullModeFlags)VK_CULL_MODE_BACK_BIT : (VkCullModeFlags)VK_CULL_MODE_NONE,
         .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
         .depthBiasEnable = VK_FALSE,
         .lineWidth = 1.0f
@@ -292,7 +293,7 @@ Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vert
     };
 
     VkPipelineColorBlendAttachmentState colorBlendAttachment{
-        .blendEnable = VK_TRUE,
+        .blendEnable = Settings.Translucent,
         .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
         .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
         .colorBlendOp = VK_BLEND_OP_ADD,
@@ -340,7 +341,7 @@ Pipeline Render::RenderInstance::createPipeline(const std::vector<uint8_t>& vert
     VkPipelineDepthStencilStateCreateInfo depthStencil{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
         .depthTestEnable = VK_TRUE,
-        .depthWriteEnable = VK_TRUE,
+        .depthWriteEnable = !Settings.Translucent,
         .depthCompareOp = VK_COMPARE_OP_LESS,
         .depthBoundsTestEnable = VK_FALSE,
         .stencilTestEnable = VK_FALSE
@@ -1092,7 +1093,7 @@ void Render::RenderInstance::createSyncObjects() {
     }
 }
 
-void Render::RenderInstance::drawFrame(const std::vector<RenderObject>& renderQueue) {
+void Render::RenderInstance::drawFrame() {
     vkWaitForFences(Device::LogicalDevice, 1, &inFlightFences[currentFrame], VK_TRUE, UINT64_MAX);
 
 
@@ -1109,7 +1110,7 @@ void Render::RenderInstance::drawFrame(const std::vector<RenderObject>& renderQu
 
     updateUniformBuffer(currentFrame);
 
-    recordCommandBuffer(commandBuffers[currentFrame], imageIndex, renderQueue);
+    recordCommandBuffer(commandBuffers[currentFrame], imageIndex);
 
 
     VkPipelineStageFlags waitStages[] = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
@@ -1188,7 +1189,7 @@ void Render::RenderInstance::recreateSwapChain() {
     createDepthResources();
     createFramebuffers();
 }
-void RenderInstance::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex, const std::vector<RenderObject>& objects) {
+void RenderInstance::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex) {
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
     vkBeginCommandBuffer(commandBuffer, &beginInfo);
@@ -1222,39 +1223,40 @@ void RenderInstance::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t
         .extent = swapChainExtent,
     };
     vkCmdSetScissor(commandBuffer, 0, 1, &scissor);
+    std::vector<RenderObject> Queue[] = { RenderQueues.opaque, RenderQueues.Translucent, RenderQueues.ui };
+    for (auto& q : Queue) {
+        for (const auto& obj : q) {
+            if (!obj.mesh || !obj.pipeline) continue;
 
-    for (const auto& obj : objects) {
-        if (!obj.mesh || !obj.pipeline) continue;
 
-        
 
-        vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, obj.pipeline->Handle);
+            vkCmdBindPipeline(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, obj.pipeline->Handle);
 
-        glm::mat4 model = obj.transform.getModelMatrix();
-        vkCmdPushConstants(
-            commandBuffer,
-            obj.pipeline->PipelineLayout,
-            VK_SHADER_STAGE_VERTEX_BIT,
-            0,
-            sizeof(glm::mat4),
-            &model
-        );
-        // Привязываем Set 0 (камера)
-        vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, obj.pipeline->PipelineLayout, 0, 1, &globalDescriptorSets[currentFrame], 0, nullptr);
+            glm::mat4 model = obj.transform.getModelMatrix();
+            vkCmdPushConstants(
+                commandBuffer,
+                obj.pipeline->PipelineLayout,
+                VK_SHADER_STAGE_VERTEX_BIT,
+                0,
+                sizeof(glm::mat4),
+                &model
+            );
+            // Привязываем Set 0 (камера)
+            vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, obj.pipeline->PipelineLayout, 0, 1, &globalDescriptorSets[currentFrame], 0, nullptr);
 
-        // Привязываем Set 1 (индивидуальная текстура объекта)
-        if (obj.texture) {
-            vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, obj.pipeline->PipelineLayout, 1, 1, &obj.texture->DescriptorSet, 0, nullptr);
+            // Привязываем Set 1 (индивидуальная текстура объекта)
+            if (obj.texture) {
+                vkCmdBindDescriptorSets(commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, obj.pipeline->PipelineLayout, 1, 1, &obj.texture->DescriptorSet, 0, nullptr);
+            }
+
+            VkBuffer vertexBuffers[] = { obj.mesh->vertexBuffer.Buffer };
+            VkDeviceSize offsets[] = { 0 };
+            vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
+            vkCmdBindIndexBuffer(commandBuffer, obj.mesh->IndexBuffer.Buffer, 0, VK_INDEX_TYPE_UINT16);
+
+            vkCmdDrawIndexed(commandBuffer, obj.mesh->IndexCount, 1, 0, 0, 0);
         }
-
-        VkBuffer vertexBuffers[] = { obj.mesh->vertexBuffer.Buffer };
-        VkDeviceSize offsets[] = { 0 };
-        vkCmdBindVertexBuffers(commandBuffer, 0, 1, vertexBuffers, offsets);
-        vkCmdBindIndexBuffer(commandBuffer, obj.mesh->IndexBuffer.Buffer, 0, VK_INDEX_TYPE_UINT16);
-
-        vkCmdDrawIndexed(commandBuffer, obj.mesh->IndexCount, 1, 0, 0, 0);
     }
-
     vkCmdEndRenderPass(commandBuffer);
     vkEndCommandBuffer(commandBuffer);
 }
