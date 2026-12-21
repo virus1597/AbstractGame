@@ -89,7 +89,7 @@ void Render::RenderInstance::RenderInit() {
 
     pipelines.insert(std::pair<std::string, Pipeline>("Main", createPipeline({true, false}, readFile((execDir / "Shaders/shader.vert.spv").string()), readFile((execDir / "Shaders/shader.frag.spv").string()), {})));
     pipelines.insert(std::pair<std::string, Pipeline>("Translucent", createPipeline({true, true}, readFile((execDir / "Shaders/shader.vert.spv").string()), readFile((execDir / "Shaders/shader.frag.spv").string()), {})));
-    pipelines.insert(std::pair<std::string, Pipeline>("2D", createPipeline({true, false}, readFile((execDir / "Shaders/2D.vert.spv").string()), readFile((execDir / "Shaders/2D.frag.spv").string()), {})));
+    pipelines.insert(std::pair<std::string, Pipeline>("2D", createPipeline({true, true}, readFile((execDir / "Shaders/2D.vert.spv").string()), readFile((execDir / "Shaders/2D.frag.spv").string()), {})));
 }
 
 Mesh Render::RenderInstance::createMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices)

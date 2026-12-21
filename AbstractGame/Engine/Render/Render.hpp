@@ -88,6 +88,21 @@ namespace Render {
 			std::vector<RenderObject> Translucent;
 			std::vector<RenderObject> ui;
 
+
+			void sortTranslucent() {
+				const glm::vec3 camPos = RenderInstance::Get().MainCamera.position;
+				std::sort(Translucent.begin(), Translucent.end(),
+					[&camPos](const RenderObject& a, const RenderObject& b) {
+						const glm::vec3 da = a.transform.position - camPos;
+						const glm::vec3 db = b.transform.position - camPos;
+						return glm::dot(da, da) > glm::dot(db, db);
+					});
+			}
+			void pushTranslucent(RenderObject obj) {
+				Translucent.push_back(std::move(obj));
+				sortTranslucent();
+			}
+			
 		};
 		RenderQueues RenderQueues;
 

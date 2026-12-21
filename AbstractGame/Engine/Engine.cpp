@@ -116,7 +116,7 @@ void Engine::CoreEngine::StartEngine() {
         {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 0.70f, 1.0f}, {0.0f, 0.0f}}
     };
     for (auto& vert : cubeVertices) {
-        vert.color = glm::vec4(1, 1, 1, 0.5f);
+        vert.color = glm::vec4(1, 1, 1, 0.8f);
     }
 
     const std::vector<uint16_t> cubeIndices = {
@@ -160,15 +160,16 @@ void Engine::CoreEngine::StartEngine() {
     transform.position = glm::vec3(5, 5, 5);
     RenderSystem.RenderQueues.Translucent.push_back({ &mesh, tex.brokenBool ? nullptr :  nullptr, &TranslucentPipe, transform});
 
+    Transform transform3;
+    transform3.position = glm::vec3(2, 2, 2);
+    transform3.scale = glm::vec3(2, 2, 2);
+    RenderSystem.RenderQueues.Translucent.push_back({ &mesh2, tex.brokenBool ? nullptr : &tex, &DPipe, transform3 });
+
     Transform transform2;
     transform2.position = glm::vec3(-50, -50, -2);
     transform2.scale = glm::vec3(100, 100, 100);
     RenderSystem.RenderQueues.opaque.push_back({ &mesh2, tex.brokenBool ? nullptr : &tex, &MainPipe, transform2 });
 
-    Transform transform3;
-    transform3.position = glm::vec3(2, 2, 2);
-    transform3.scale = glm::vec3(2, 2, 2);
-    RenderSystem.RenderQueues.Translucent.push_back({ &mesh2, tex.brokenBool ? nullptr : &tex, &DPipe, transform3 });
 
     // Главный цикл движка:
     using Clock = std::chrono::steady_clock;
