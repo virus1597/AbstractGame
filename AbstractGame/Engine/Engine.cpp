@@ -70,8 +70,8 @@ void Engine::CoreEngine::StartEngine() {
     Input::keyEvents[GLFW_KEY_E].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.rotateFree(0, 0, 1 * lastFrameTime * MovementSpeed); });
     Input::keyEvents[GLFW_KEY_A].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE)  RenderSystem.MainCamera.position += -RenderSystem.MainCamera.getRight() * lastFrameTime * MovementSpeed; });
     Input::keyEvents[GLFW_KEY_D].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += RenderSystem.MainCamera.getRight() * lastFrameTime * MovementSpeed; });
-    Input::keyEvents[GLFW_KEY_LEFT_CONTROL].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += -RenderSystem.MainCamera.getUp() * lastFrameTime * MovementSpeed; });
-    Input::keyEvents[GLFW_KEY_SPACE].push_back([&](KeyState Keystate) {if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += RenderSystem.MainCamera.getUp() * lastFrameTime * MovementSpeed; });
+    Input::keyEvents[GLFW_KEY_LEFT_CONTROL].push_back([&](KeyState Keystate) { if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += -glm::vec3(0.0f, 0.0f, 1.0f) * lastFrameTime * MovementSpeed; });
+    Input::keyEvents[GLFW_KEY_SPACE].push_back([&](KeyState Keystate) {if (Keystate.Action != GLFW_RELEASE) RenderSystem.MainCamera.position += glm::vec3(0.0f, 0.0f, 1.0f) * lastFrameTime * MovementSpeed; });
     Input::keyEvents[GLFW_KEY_LEFT_SHIFT].push_back([&](KeyState Keystate) { if (Keystate.Action == GLFW_PRESS) MovementSpeed = MovementSpeed == 5 ? 15 : 5; });
     Input::keyEvents[GLFW_KEY_ESCAPE].push_back([&](KeyState Keystate) { if (Keystate.Action == GLFW_PRESS) {
         glfwSetInputMode(mainWindow.second, GLFW_CURSOR, glfwGetInputMode(mainWindow.second, GLFW_CURSOR) == GLFW_CURSOR_NORMAL ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
@@ -116,7 +116,7 @@ void Engine::CoreEngine::StartEngine() {
         {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 0.70f, 1.0f}, {0.0f, 0.0f}}
     };
     for (auto& vert : cubeVertices) {
-        vert.color = glm::vec4(1, 1, 1, 0.8f);
+        vert.color = glm::vec4(1, 1, 1, 0.85f);
     }
 
     const std::vector<uint16_t> cubeIndices = {
